@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#191a1e">
+<title>年映 · 年度摄影拼图</title>
+<style>/*THEME*/</style>
+<body>
+<header><div class="brand"><svg width="33" height="33" viewBox="0 0 34 34"><rect width="34" height="34" rx="9" fill="#ff794d"/><path d="M6 8h10v7H6zM6 17h10v9H6zM18 8h10v12H18zM18 22h10v4H18z" fill="#19191c"/></svg>年映<span>YEARFRAME</span></div>
+<div class="top">
+<button id="undo" title="撤销" data-i="undo"></button><button id="redo" title="重做" data-i="redo"></button><i></i>
+<button class="sub" data-i="up" id="upload">导入照片</button><button class="accent" data-i="download" id="export">导出<span>图片</span></button>
+</div></header>
+<main>
+<section id="work">
+<div id="stage">
+<div class="stageTop"><div class="row"><span class="badge" id="demo">示例</span><span id="info"></span></div><button data-i="expand" id="expand" title="放大预览"></button></div>
+<div id="space"><div id="frame"><canvas id="art" aria-label="年度拼图预览，选择两张照片交换位置"></canvas><div id="outline"></div><div id="over"></div></div>
+<div id="empty" hidden><button data-i="images" id="pickEmpty">导入照片</button><p>点击选择，或将照片拖入画布</p></div></div>
+<div class="stageFoot"><div id="hint" class="row"><span data-i="swap"></span>拖动照片，或依次点选两张来交换位置</div>
+<div id="actions" class="row" hidden><span id="chosen"></span><button data-i="focus" id="crop">裁切</button><button data-i="replace" id="replace">替换</button><button data-i="trash" id="remove">移除</button><button id="cancel" data-i="close" title="取消选择"></button></div></div>
+</div>
+<section id="library"><div class="row cap"><h2>照片库 <small id="count"></small></h2><div class="row"><button data-i="grid" id="all">查看全部</button><button data-i="trash" id="clear">清空</button></div></div>
+<div class="row film"><button class="add" id="add" title="导入更多照片" data-i="plus"></button><div id="strip" class="thumbs"></div></div></section>
+</section>
+<aside>
+<div class="row asideHeading"><span data-i="settings"></span><h2>画布设置</h2></div>
+<div class="fields">
+<div class="group"><label for="year">年份</label>
+<div class="step"><button data-i="minus" id="minus" title="上一年"></button><input type="text" id="year" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="年份"><button data-i="plus" id="plus" title="下一年"></button></div></div>
+<div class="group"><label>画幅比例</label><div id="ratios" class="row"></div></div>
+<div class="group"><label>年份配色</label><div class="row" id="colors"></div>
+<div hidden id="custom"><label>顶部<input type="color" id="from"></label><label>底部<input type="color" id="to"></label></div></div>
+<div class="group"><div class="row cap"><label for="gap">照片间距</label><output id="gapVal"></output></div>
+<input type="range" id="gap" min="0" max="16" step="1"></div>
+<div class="group arrange"><button data-i="shuffle" class="sub" id="shuffle">重新编排</button></div>
+</div>
+<div class="privacy row" data-i="lock">照片仅在本机处理</div>
+</aside>
+</main>
+<div id="dragTip" hidden>松开即可导入照片</div><img id="ghost" hidden alt="">
+<input type="file" id="files" multiple hidden accept="image/*,.heic,.heif,.avif">
+<dialog id="gallery"><div class="cap row"><h2>全部照片 <small id="total"></small></h2><button data-i="close" title="关闭" data-dismiss></button></div><p id="galHint"></p><div id="tiles" class="thumbs"></div></dialog>
+<dialog id="cropBox"><div class="cap row"><h2>调整裁切</h2><button data-i="close" title="关闭" data-dismiss></button></div><p>拖动调整取景，滑动放大照片</p><div id="cropArea"><canvas id="cropper"></canvas></div><div class="row zoom"><span data-i="minus"></span><input type="range" min="1" max="4" value="1" step=".01" id="zoom" aria-label="缩放"><span data-i="plus"></span></div><div class="row end"><button id="resetCrop">重置</button><button id="saveCrop" class="accent">完成</button></div></dialog>
+<dialog id="exportBox"><div class="cap row"><h2>导出图片</h2><button data-i="close" title="关闭" data-dismiss></button></div>
+<div class="settingsExport">
+<label for="format">图片格式</label><select id="format"><option value="png">PNG · 无损导出</option><option value="jpeg">JPG · 有损压缩</option></select>
+<label for="size">导出尺寸</label><select id="size"></select></div>
+<p id="note"></p>
+<button id="save" class="accent" data-i="download">保存图片</button>
+<div id="result" hidden><img id="saved" alt="已生成的年度拼图"><p><a id="dl" download>点击下载</a></p><button class="sub" id="share" data-i="share">系统分享</button></div></dialog>
+<dialog id="confirmBox"><h2>清空照片库？</h2><p>只移除网页中的照片，不会删除原文件。</p><div class="row end"><button data-dismiss>取消</button><button class="accent" id="clearOK">清空</button></div></dialog>
+<dialog id="busy"><h2 id="status"></h2><progress id="prog"></progress><button id="stop">取消</button></dialog>
+<div id="msg" role="status" hidden></div>
+<script>/*MAIN*/</script>
+</body></html>
