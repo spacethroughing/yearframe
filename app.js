@@ -105,20 +105,169 @@ function yearArt(ctx,f){
  let col=pals[s.pal]||s.colors;g.addColorStop(0,col[0]);g.addColorStop(1,col[1]);ctx.fillStyle=g;
  for(let d of s.digits)ctx.fillRect(...box(d,f))
 }
-function draw(){
- const c=$('art'),[w,h]=dim(1920);c.width=w;c.height=h;let ctx=c.getContext('2d');begin(ctx,w,h)
- s.rects.forEach((r,i)=>paint(ctx,s.pics[i].img,box(r,1,s.gap/2),s.pics[i]));yearArt(ctx,1);
+function draw(rects=s.rects){
+ const c=$('art'),[w,h]=dim(1920)
+ if(c.width!==w)c.width=w
+ if(c.height!==h)c.height=h
+ const ctx=c.getContext('2d');begin(ctx,w,h)
+ rects.forEach((r,i)=>paint(ctx,s.pics[i].img,box(r,1,s.gap/2),s.pics[i]));yearArt(ctx,1);
 }
 function fit(){
  let [w,h]=dim(),el=$('space');
  $('stage').style.setProperty('--preview','calc((100vw - 26px) * '+h/w+')')
  let f=Math.min(el.clientWidth/w,el.clientHeight/h)
- $('frame').style.width=w*f+'px';$('frame').style.height=h*f+'px';mark('outline',sel)
+ $('frame').style.width=w*f+'px';$('frame').style.height=h*f+'px';positionEdges(resize?.preview)
 }
-function mark(id,i){
- const r=s.rects[i],el=$(id);el.hidden=!r;if(!r)return;
+function mark(id,i,rects=s.rects){
+ const r=rects[i],el=$(id);el.hidden=!r;if(!r)return;
  let [w,h]=dim();let [x,y,a,b]=r;
  Object.assign(el.style,{left:x/w*100+'%',top:y/h*100+'%',width:a/w*100+'%',height:b/h*100+'%'})
+}
+const directions=[
+ {axis:0,end:false,label:'左边缘'},
+ {axis:0,end:true,label:'右边缘'},
+ {axis:1,end:false,label:'上边缘'},
+ {axis:1,end:true,label:'下边缘'}
+]
+let resize=null
+const edges=directions.map(d=>{
+ const button=document.createElement('button')
+ button.type='button'
+ button.className='edge '+(d.axis===0?'x':'y')
+ button.setAttribute('aria-label','拖动'+d.label+'调整画幅，也可使用方向键')
+ $('edges').append(button)
+ return {...d,button,seam:null}
+})
+
+// Follow adjoining segments at T-junctions so both sides of the cut stay covered.
+function getSeam(index,{axis,end}){
+ const cross=1-axis, rect=s.rects[index], coord=rect[axis]+(end?rect[axis+2]:0)
+ const epsilon=1e-6
+ let lower=rect[cross],upper=lower+rect[cross+2]
+ const candidates=[]
+ for(const [i,b] of s.rects.entries()){
+  const near=Math.abs(b[axis]-coord)<epsilon
+  const far=Math.abs(b[axis]+b[axis+2]-coord)<epsilon
+  if(near||far)candidates.push({index:i,end:far,low:b[cross],high:b[cross]+b[cross+2],size:b[axis+2]})
+ }
+ const seam=[]
+ let expanded
+ do{
+  expanded=false
+  for(const tile of candidates){
+   if(tile.used||tile.low>=upper-epsilon||tile.high<=lower+epsilon)continue
+   seam.push(tile)
+   tile.used=true
+   lower=Math.min(lower,tile.low)
+   upper=Math.max(upper,tile.high)
+   expanded=true
+  }
+ }while(expanded)
+ let before=0,after=0,min=-Infinity,max=Infinity
+ for(const tile of seam){
+  const slack=Math.max(0,tile.size-Math.max(24,s.gap+12))
+  if(tile.end){
+   before+=tile.high-tile.low
+   min=Math.max(min,-slack)
+  }else{
+   after+=tile.high-tile.low
+   max=Math.min(max,slack)
+  }
+ }
+ const span=upper-lower
+ if(Math.abs(before-span)>epsilon||Math.abs(after-span)>epsilon||max-min<1)return null
+ return {axis,tiles:seam,min,max}
+}
+
+function positionEdges(rects=s.rects){
+ mark('outline',sel,rects)
+ const rect=rects[sel]
+ $('edges').hidden=!rect
+ if(!rect)return
+ const [w,h]=dim()
+ for(const {axis,end,button} of edges){
+  const point=[rect[0]+rect[2]/2,rect[1]+rect[3]/2]
+  point[axis]=rect[axis]+(end?rect[axis+2]:0)
+  button.style.left=point[0]/w*100+'%'
+  button.style.top=point[1]/h*100+'%'
+  if(axis===0)button.style.height=Math.min(38,rect[3]/h*$('frame').clientHeight*.58)+'px'
+  else button.style.width=Math.min(38,rect[2]/w*$('frame').clientWidth*.58)+'px'
+ }
+}
+
+function updateEdges(){
+ for(const edge of edges){
+  edge.seam=sel<0?null:getSeam(sel,edge)
+  edge.button.hidden=!edge.seam
+ }
+ positionEdges()
+}
+
+function resizeRects({axis,tiles},offset){
+ const rects=s.rects.slice()
+ for(const tile of tiles){
+  const b=rects[tile.index].slice()
+  if(tile.end)b[axis+2]+=offset
+  else{
+   b[axis]+=offset
+   b[axis+2]-=offset
+  }
+  rects[tile.index]=b
+ }
+ return rects
+}
+
+function commitResize(rects){
+ remember()
+ s={...s,rects}
+ updateEdges()
+ draw()
+ $('undo').disabled=false
+ $('redo').disabled=true
+}
+
+function finishResize(commit){
+ if(!resize)return
+ const {preview,button,pointerId}=resize
+ resize=null
+ if(button.hasPointerCapture(pointerId))button.releasePointerCapture(pointerId)
+ if(commit&&preview)commitResize(preview)
+ else{
+  positionEdges()
+  draw()
+ }
+}
+
+for(const edge of edges){
+ const {button,axis}=edge
+ const position=e=>axis===0?e.clientX:e.clientY
+ button.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0||!edge.seam)return
+  const bounds=$('art').getBoundingClientRect()
+  resize={button,pointerId:e.pointerId,start:position(e),seam:edge.seam,
+          scale:dim()[axis]/(axis===0?bounds.width:bounds.height)}
+  button.setPointerCapture(e.pointerId)
+ }
+ button.onpointermove=e=>{
+  if(resize?.pointerId!==e.pointerId||resize.button!==button)return
+  const {seam,start,scale}=resize
+  const offset=clamp(Math.round((position(e)-start)*scale),seam.min,seam.max)
+  resize.preview=offset?resizeRects(seam,offset):null
+  draw(resize.preview??s.rects)
+  positionEdges(resize.preview)
+ }
+ button.onpointerup=e=>{if(resize?.pointerId===e.pointerId)finishResize(true)}
+ button.onlostpointercapture=e=>{if(resize?.pointerId===e.pointerId)finishResize(false)}
+ button.onpointercancel=e=>{if(resize?.pointerId===e.pointerId)finishResize(false)}
+ button.onkeydown=e=>{
+  const keys=axis===0?['ArrowLeft','ArrowRight']:['ArrowUp','ArrowDown']
+  const move=keys.indexOf(e.key)
+  if(move<0||!edge.seam)return
+  e.preventDefault()
+  const {seam}=edge
+  const offset=clamp((move===0?-1:1)*(e.shiftKey?36:12),seam.min,seam.max)
+  if(offset)commitResize(resizeRects(seam,offset))
+ }
 }
 function inside(b,x,y){return b[0]<=x&&x<b[0]+b[2]&&b[1]<=y&&y<b[1]+b[3]}
 function hit(e){
@@ -131,7 +280,7 @@ q('button',$('ratios')).forEach((el,i)=>{let [a,b]=ratios[i],k=20/Math.max(a,b);
 buttons('colors',[...pals,0],i=>change({pal:i}))
 q('button',$('colors')).forEach((el,i)=>{let p=pals[i];el.title=p?p[2]:'自定义颜色';el.setAttribute('aria-label',el.title);el.style.setProperty('--bg',p?'linear-gradient('+p[0]+','+p[1]+')':'conic-gradient(#fc817c,#fed783,#8bdd93,#65c1f5,#b987f3,#fc817c)');if(!p)el.innerHTML=icon('pen',16)})
 function select(i,scroll=false){
- sel=i;mark('outline',i);mark('over',-1);
+ sel=i;updateEdges();mark('over',-1);
  $('hint').hidden=i!==-1||!s.pics.length;$('actions').hidden=i===-1;
  $('chosen').textContent='已选 '+(i+1);
  for(let el of [$('strip'),$('tiles')]){
@@ -166,9 +315,9 @@ function refresh(){
 function remember(){
  past.push(s);if(past.length>18)past.shift();future=[]
 }
-function change(diff,replan=false){release();remember();s={...s,...diff};if(replan)plan();refresh()}
+function change(diff,replan=false){finishResize(false);release();remember();s={...s,...diff};if(replan)plan();refresh()}
 function undo(back){
- release()
+ finishResize(false);release()
  let src=back?past:future,dst=back?future:past;if(!src.length)return;
  dst.push(s);s=src.pop();refresh()
 }
@@ -203,6 +352,7 @@ let pointer;
 const art=$('art')
 art.onpointerdown=e=>{
  if(e.button!==0||!e.isPrimary)return;
+ if(resize)return
  let i=hit(e);pointer={i,x:e.clientX,y:e.clientY};art.setPointerCapture(e.pointerId)
 }
 art.onpointermove=e=>{
@@ -224,7 +374,7 @@ on('clear',()=>$('confirmBox').showModal());on('clearOK',()=>{$('confirmBox').cl
 
 document.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]')||e.target.tagName==='INPUT')return;
- if(e.key==='Escape'){if(sel!==-1)select(-1);else if($('stage').classList.contains('zoomed'))expand()}
+ if(e.key==='Escape'){if(resize)finishResize(false);else if(sel!==-1)select(-1);else if($('stage').classList.contains('zoomed'))expand()}
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo(!e.shiftKey)}
 })
 let crop,anchor
