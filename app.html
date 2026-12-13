@@ -41,7 +41,7 @@
 </main>
 <div id="dragTip" hidden>松开即可导入照片</div><img id="ghost" hidden alt="">
 <input type="file" id="files" multiple hidden accept="image/*,.heic,.heif,.avif">
-<dialog id="gallery"><div class="cap row"><h2>全部照片 <small id="total"></small></h2><button data-i="close" title="关闭" data-dismiss></button></div><p id="galHint"></p><div id="tiles" class="thumbs"></div></dialog>
+<dialog id="gallery"><div class="cap row"><h2>全部照片 <small id="total"></small></h2><button data-i="close" title="关闭" data-dismiss></button></div><p>选择照片，在画布中编辑。</p><div id="tiles" class="thumbs"></div></dialog>
 <dialog id="cropBox"><div class="cap row"><h2>调整裁切</h2><button data-i="close" title="关闭" data-dismiss></button></div><p>拖动调整取景，滑动放大照片</p><div id="cropArea"><canvas id="cropper"></canvas></div><div class="row zoom"><span data-i="minus"></span><input type="range" min="1" max="4" value="1" step=".01" id="zoom" aria-label="缩放"><span data-i="plus"></span></div><div class="row end"><button id="resetCrop">重置</button><button id="saveCrop" class="accent">完成</button></div></dialog>
 <dialog id="exportBox"><div class="cap row"><h2>导出图片</h2><button data-i="close" title="关闭" data-dismiss></button></div>
 <div class="settingsExport">

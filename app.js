@@ -287,7 +287,6 @@ function select(i,scroll=false){
   let prev=el.querySelector('[aria-pressed=true]');if(prev)prev.setAttribute('aria-pressed','false')
   let btn=el.children[i];if(btn){btn.setAttribute('aria-pressed','true');if(scroll&&el.id==='strip')el.scrollLeft=btn.offsetLeft-el.firstElementChild.offsetLeft-el.clientWidth/2+btn.offsetWidth/2}
  }
- $('galHint').textContent=i===-1?'点选一张照片，再选另一张交换位置':'已选第 '+(i+1)+' 张，再点一张交换位置'
 }
 function track(el){el.style.setProperty('--pct',(el.value-el.min)/(el.max-el.min)*100+'%')}
 function refresh(){
@@ -304,7 +303,10 @@ function refresh(){
  for(let id of ['export','clear','all','expand'])$(id).disabled=!n;
  $('shuffle').disabled=n<2;
  for(let id of ['strip','tiles']){
-  buttons(id,s.pics,i=>choose(i,true))
+  buttons(id,s.pics,i=>{
+   if(id==='tiles')$('gallery').close()
+   select(i,true)
+  })
   q('button',$(id)).forEach((b,i)=>{
    let p=s.pics[i],image=new Image();image.src=p.img.src;image.alt='照片 '+(i+1);image.draggable=false;b.title=p.name;b.setAttribute('aria-label','照片 '+(i+1));b.dataset.iPic=i;b.append(image)
    b.setAttribute('aria-pressed','false')
@@ -339,14 +341,9 @@ function expand(){
  let active=$('stage').classList.toggle('zoomed'),el=$('expand');el.innerHTML=icon(active?'close':'expand');el.title=active?'退出预览':'放大预览';el.setAttribute('aria-label',el.title);fit()
 }
 on('expand',expand);on('cancel',()=>select(-1));on('all',()=>$('gallery').showModal())
-function choose(i,scroll=false){
- if(i<0||i===sel){select(-1);return}
- if(sel===-1){select(i,scroll);return}
- swap(sel,i)
-}
 function swap(i,j){
  let pics=s.pics.slice();[pics[i],pics[j]]=[pics[j],pics[i]];change({pics})
- if($('gallery').open)$('gallery').close();notice('已交换两张照片')
+ notice('已交换两张照片')
 }
 let pointer;
 const art=$('art')
@@ -367,7 +364,7 @@ function release(){pointer=null;$('ghost').hidden=true;mark('over',-1)}
 art.onpointercancel=release;art.onlostpointercapture=release;
 art.onpointerup=e=>{
  if(!pointer||!e.isPrimary)return;let {i,drag}=pointer,j=hit(e);release()
- if(drag){if(j!==i&&j>=0)swap(i,j)}else choose(i,true)
+ if(drag){if(j!==i&&j>=0)swap(i,j)}else select(i,true)
 }
 on('remove',()=>{if(s.pics.length===1&&$('stage').classList.contains('zoomed'))expand();change({pics:s.pics.filter((p,i)=>i!==sel),demo:s.demo&&s.pics.length>1},true)})
 on('clear',()=>$('confirmBox').showModal());on('clearOK',()=>{$('confirmBox').close();change({pics:[],demo:false},true)})
